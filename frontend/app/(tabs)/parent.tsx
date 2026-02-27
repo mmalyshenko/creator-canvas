@@ -256,12 +256,6 @@ export default function ParentScreen() {
             </TouchableOpacity>
           </View>
         </SafeAreaView>
-        
-        <ParentalGate
-          visible={showParentalGate}
-          onSuccess={handleParentalGateSuccess}
-          onClose={() => setShowParentalGate(false)}
-        />
       </View>
     );
   }
