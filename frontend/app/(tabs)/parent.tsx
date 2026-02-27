@@ -248,14 +248,13 @@ export default function ParentScreen() {
               </Text>
             </View>
             
-            <TouchableOpacity 
+            <Pressable 
               style={styles.accessButton}
               onPress={handleParentAccess}
-              activeOpacity={0.8}
             >
               <Ionicons name="finger-print" size={24} color="#FFF" />
               <Text style={styles.accessButtonText}>Parent Access</Text>
-            </TouchableOpacity>
+            </Pressable>
           </View>
         </SafeAreaView>
       </View>
