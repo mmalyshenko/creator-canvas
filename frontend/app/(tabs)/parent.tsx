@@ -150,36 +150,38 @@ export default function ParentScreen() {
   // Not logged in view
   if (!isAuthenticated) {
     return (
-      <SafeAreaView style={styles.container}>
-        <View style={styles.header}>
-          <Text style={styles.headerTitle}>Parent Zone</Text>
-        </View>
-        
-        <View style={styles.content}>
-          <View style={styles.lockContainer}>
-            <Ionicons name="lock-closed" size={64} color="#4A90D9" />
-            <Text style={styles.lockTitle}>Parent Access Required</Text>
-            <Text style={styles.lockDescription}>
-              Log in to upload custom tutorials and manage the app
-            </Text>
+      <>
+        <SafeAreaView style={styles.container}>
+          <View style={styles.header}>
+            <Text style={styles.headerTitle}>Parent Zone</Text>
           </View>
           
-          <TouchableOpacity 
-            style={styles.accessButton}
-            onPress={handleParentAccess}
-            activeOpacity={0.8}
-          >
-            <Ionicons name="finger-print" size={24} color="#FFF" />
-            <Text style={styles.accessButtonText}>Parent Access</Text>
-          </TouchableOpacity>
-        </View>
-
+          <View style={styles.content}>
+            <View style={styles.lockContainer}>
+              <Ionicons name="lock-closed" size={64} color="#4A90D9" />
+              <Text style={styles.lockTitle}>Parent Access Required</Text>
+              <Text style={styles.lockDescription}>
+                Log in to upload custom tutorials and manage the app
+              </Text>
+            </View>
+            
+            <TouchableOpacity 
+              style={styles.accessButton}
+              onPress={handleParentAccess}
+              activeOpacity={0.8}
+            >
+              <Ionicons name="finger-print" size={24} color="#FFF" />
+              <Text style={styles.accessButtonText}>Parent Access</Text>
+            </TouchableOpacity>
+          </View>
+        </SafeAreaView>
+        
         <ParentalGate
           visible={showParentalGate}
           onSuccess={handleParentalGateSuccess}
           onClose={() => setShowParentalGate(false)}
         />
-      </SafeAreaView>
+      </>
     );
   }
 
