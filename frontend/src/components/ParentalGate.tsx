@@ -60,6 +60,56 @@ export const ParentalGate: React.FC<ParentalGateProps> = ({ visible, onSuccess, 
     }
   };
 
+  if (!visible) return null;
+
+  const content = (
+    <View style={styles.overlay}>
+      <View style={styles.container}>
+        <TouchableOpacity style={styles.closeButton} onPress={onClose}>
+          <Ionicons name="close" size={28} color="#666" />
+        </TouchableOpacity>
+        
+        <Ionicons name="lock-closed" size={48} color="#4A90D9" style={styles.icon} />
+        
+        <Text style={styles.title}>Parental Gate</Text>
+        
+        <Text style={styles.instruction}>
+          Tap the number
+        </Text>
+        
+        <Text style={styles.targetWord}>
+          {targetNumber?.word}
+        </Text>
+        
+        {error && (
+          <Text style={styles.errorText}>Try again!</Text>
+        )}
+        
+        <View style={styles.optionsContainer}>
+          {options.map((num, index) => (
+            <TouchableOpacity
+              key={index}
+              style={styles.optionButton}
+              onPress={() => handleSelect(num)}
+              activeOpacity={0.7}
+            >
+              <Text style={styles.optionText}>{num}</Text>
+            </TouchableOpacity>
+          ))}
+        </View>
+        
+        <Text style={styles.note}>
+          This gate helps ensure a parent is present
+        </Text>
+      </View>
+    </View>
+  );
+
+  // For web, use a portal-like approach with fixed positioning
+  if (Platform.OS === 'web') {
+    return content;
+  }
+
   return (
     <Modal
       visible={visible}
@@ -67,46 +117,7 @@ export const ParentalGate: React.FC<ParentalGateProps> = ({ visible, onSuccess, 
       transparent={true}
       onRequestClose={onClose}
     >
-      <View style={styles.overlay}>
-        <View style={styles.container}>
-          <TouchableOpacity style={styles.closeButton} onPress={onClose}>
-            <Ionicons name="close" size={28} color="#666" />
-          </TouchableOpacity>
-          
-          <Ionicons name="lock-closed" size={48} color="#4A90D9" style={styles.icon} />
-          
-          <Text style={styles.title}>Parental Gate</Text>
-          
-          <Text style={styles.instruction}>
-            Tap the number
-          </Text>
-          
-          <Text style={styles.targetWord}>
-            {targetNumber?.word}
-          </Text>
-          
-          {error && (
-            <Text style={styles.errorText}>Try again!</Text>
-          )}
-          
-          <View style={styles.optionsContainer}>
-            {options.map((num, index) => (
-              <TouchableOpacity
-                key={index}
-                style={styles.optionButton}
-                onPress={() => handleSelect(num)}
-                activeOpacity={0.7}
-              >
-                <Text style={styles.optionText}>{num}</Text>
-              </TouchableOpacity>
-            ))}
-          </View>
-          
-          <Text style={styles.note}>
-            This gate helps ensure a parent is present
-          </Text>
-        </View>
-      </View>
+      {content}
     </Modal>
   );
 };
