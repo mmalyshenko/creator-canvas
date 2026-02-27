@@ -5,6 +5,7 @@ import {
   StyleSheet, 
   SafeAreaView, 
   TouchableOpacity, 
+  Pressable,
   Alert,
   ScrollView,
   Image,
