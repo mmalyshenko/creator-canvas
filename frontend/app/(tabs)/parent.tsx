@@ -298,6 +298,10 @@ export default function ParentScreen() {
 }
 
 const styles = StyleSheet.create({
+  fullContainer: {
+    flex: 1,
+    position: 'relative',
+  },
   container: {
     flex: 1,
     backgroundColor: '#F8F9FA',
