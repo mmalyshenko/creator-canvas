@@ -248,13 +248,35 @@ export default function ParentScreen() {
               </Text>
             </View>
             
-            <Pressable 
-              style={styles.accessButton}
-              onPress={handleParentAccess}
-            >
-              <Ionicons name="finger-print" size={24} color="#FFF" />
-              <Text style={styles.accessButtonText}>Parent Access</Text>
-            </Pressable>
+            {Platform.OS === 'web' ? (
+              <div 
+                onClick={handleParentAccess}
+                style={{
+                  display: 'flex',
+                  flexDirection: 'row',
+                  alignItems: 'center',
+                  backgroundColor: '#4A90D9',
+                  paddingLeft: 32,
+                  paddingRight: 32,
+                  paddingTop: 16,
+                  paddingBottom: 16,
+                  borderRadius: 16,
+                  gap: 12,
+                  cursor: 'pointer',
+                }}
+              >
+                <Ionicons name="finger-print" size={24} color="#FFF" />
+                <Text style={styles.accessButtonText}>Parent Access</Text>
+              </div>
+            ) : (
+              <Pressable 
+                style={styles.accessButton}
+                onPress={handleParentAccess}
+              >
+                <Ionicons name="finger-print" size={24} color="#FFF" />
+                <Text style={styles.accessButtonText}>Parent Access</Text>
+              </Pressable>
+            )}
           </View>
         </SafeAreaView>
       </View>
