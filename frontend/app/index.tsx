@@ -1,25 +1,18 @@
-import React, { useRef, useState, useCallback, useEffect } from 'react';
+import React, { useState, useCallback, useRef } from 'react';
 import {
   View,
   Text,
   StyleSheet,
   TouchableOpacity,
   Dimensions,
-  Platform,
   Modal,
   Alert,
-  ActivityIndicator,
+  Platform,
 } from 'react-native';
 import { StatusBar } from 'expo-status-bar';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
-import {
-  Canvas,
-  Path,
-  Skia,
-  SkPath,
-  useCanvasRef,
-} from '@shopify/react-native-skia';
+import Svg, { Path, Rect } from 'react-native-svg';
 import {
   Gesture,
   GestureDetector,
@@ -31,7 +24,6 @@ import Animated, {
   withSpring,
   runOnJS,
 } from 'react-native-reanimated';
-import * as FileSystem from 'expo-file-system';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 
 const { width: SCREEN_WIDTH, height: SCREEN_HEIGHT } = Dimensions.get('window');
@@ -53,22 +45,18 @@ const COLORS = [
 const BRUSH_SIZES = [2, 4, 8, 12, 20];
 
 interface PathData {
-  path: SkPath;
+  d: string;
   color: string;
   strokeWidth: number;
-  isEraser: boolean;
 }
 
 export default function DrawingApp() {
   const insets = useSafeAreaInsets();
-  const canvasRef = useCanvasRef();
-  
-  // Skia readiness state
-  const [skiaReady, setSkiaReady] = useState(false);
+  const svgRef = useRef<any>(null);
   
   // Drawing state
   const [paths, setPaths] = useState<PathData[]>([]);
-  const [currentPath, setCurrentPath] = useState<SkPath | null>(null);
+  const [currentPoints, setCurrentPoints] = useState<{ x: number; y: number }[]>([]);
   const [selectedColor, setSelectedColor] = useState('#000000');
   const [brushSize, setBrushSize] = useState(4);
   const [isEraser, setIsEraser] = useState(false);
@@ -82,94 +70,67 @@ export default function DrawingApp() {
   const translateY = useSharedValue(0);
   const savedTranslateX = useSharedValue(0);
   const savedTranslateY = useSharedValue(0);
+  const isZooming = useSharedValue(false);
   
   // Canvas dimensions
   const canvasWidth = SCREEN_WIDTH;
   const canvasHeight = SCREEN_HEIGHT - 180;
 
-  // Check if Skia is ready (especially for web)
-  useEffect(() => {
-    const checkSkia = () => {
-      try {
-        if (Skia && Skia.Path && typeof Skia.Path.Make === 'function') {
-          // Try creating a test path to ensure it's working
-          const testPath = Skia.Path.Make();
-          if (testPath) {
-            setSkiaReady(true);
-            return true;
-          }
-        }
-      } catch (e) {
-        console.log('Skia not ready yet:', e);
+  // Convert points to SVG path string with smoothing
+  const pointsToPath = (points: { x: number; y: number }[]): string => {
+    if (points.length < 2) return '';
+    
+    let d = `M ${points[0].x} ${points[0].y}`;
+    
+    if (points.length === 2) {
+      d += ` L ${points[1].x} ${points[1].y}`;
+    } else {
+      // Use quadratic bezier curves for smooth lines
+      for (let i = 1; i < points.length - 1; i++) {
+        const xc = (points[i].x + points[i + 1].x) / 2;
+        const yc = (points[i].y + points[i + 1].y) / 2;
+        d += ` Q ${points[i].x} ${points[i].y} ${xc} ${yc}`;
       }
-      return false;
-    };
-
-    if (checkSkia()) return;
-
-    // Poll for Skia readiness on web
-    const interval = setInterval(() => {
-      if (checkSkia()) {
-        clearInterval(interval);
-      }
-    }, 100);
-
-    // Timeout after 5 seconds
-    const timeout = setTimeout(() => {
-      clearInterval(interval);
-      if (!skiaReady) {
-        setSkiaReady(true); // Try anyway
-      }
-    }, 5000);
-
-    return () => {
-      clearInterval(interval);
-      clearTimeout(timeout);
-    };
-  }, []);
+      // Last point
+      const last = points[points.length - 1];
+      d += ` L ${last.x} ${last.y}`;
+    }
+    
+    return d;
+  };
 
   // Handle drawing
   const handleDrawStart = useCallback((x: number, y: number) => {
-    if (!skiaReady) return;
+    if (isZooming.value) return;
     
-    try {
-      const adjustedX = (x - translateX.value) / scale.value;
-      const adjustedY = (y - translateY.value) / scale.value;
-      
-      const newPath = Skia.Path.Make();
-      newPath.moveTo(adjustedX, adjustedY);
-      setCurrentPath(newPath);
-    } catch (e) {
-      console.log('Error starting draw:', e);
-    }
-  }, [scale, translateX, translateY, skiaReady]);
+    const adjustedX = (x - translateX.value) / scale.value;
+    const adjustedY = (y - translateY.value) / scale.value;
+    
+    setCurrentPoints([{ x: adjustedX, y: adjustedY }]);
+  }, [scale, translateX, translateY, isZooming]);
 
   const handleDrawMove = useCallback((x: number, y: number) => {
-    if (!currentPath || !skiaReady) return;
+    if (isZooming.value) return;
     
-    try {
-      const adjustedX = (x - translateX.value) / scale.value;
-      const adjustedY = (y - translateY.value) / scale.value;
-      
-      const newPath = currentPath.copy();
-      newPath.lineTo(adjustedX, adjustedY);
-      setCurrentPath(newPath);
-    } catch (e) {
-      console.log('Error drawing:', e);
-    }
-  }, [currentPath, scale, translateX, translateY, skiaReady]);
+    const adjustedX = (x - translateX.value) / scale.value;
+    const adjustedY = (y - translateY.value) / scale.value;
+    
+    setCurrentPoints(prev => [...prev, { x: adjustedX, y: adjustedY }]);
+  }, [scale, translateX, translateY, isZooming]);
 
   const handleDrawEnd = useCallback(() => {
-    if (currentPath && skiaReady) {
-      setPaths(prev => [...prev, {
-        path: currentPath,
-        color: isEraser ? '#FFFFFF' : selectedColor,
-        strokeWidth: brushSize,
-        isEraser: isEraser,
-      }]);
-      setCurrentPath(null);
+    if (currentPoints.length > 0) {
+      const pathD = pointsToPath(currentPoints);
+      if (pathD) {
+        setPaths(prev => [...prev, {
+          d: pathD,
+          color: isEraser ? '#FFFFFF' : selectedColor,
+          strokeWidth: brushSize,
+        }]);
+      }
+      setCurrentPoints([]);
     }
-  }, [currentPath, selectedColor, brushSize, isEraser, skiaReady]);
+  }, [currentPoints, selectedColor, brushSize, isEraser]);
 
   // Drawing gesture (single finger)
   const drawGesture = Gesture.Pan()
@@ -188,12 +149,14 @@ export default function DrawingApp() {
   // Pinch gesture for zoom
   const pinchGesture = Gesture.Pinch()
     .onStart(() => {
+      isZooming.value = true;
       savedScale.value = scale.value;
     })
     .onUpdate((e) => {
       scale.value = Math.min(Math.max(savedScale.value * e.scale, 0.5), 4);
     })
     .onEnd(() => {
+      isZooming.value = false;
       if (scale.value < 0.5) scale.value = withSpring(0.5);
       if (scale.value > 4) scale.value = withSpring(4);
     });
@@ -202,12 +165,16 @@ export default function DrawingApp() {
   const panGesture = Gesture.Pan()
     .minPointers(2)
     .onStart(() => {
+      isZooming.value = true;
       savedTranslateX.value = translateX.value;
       savedTranslateY.value = translateY.value;
     })
     .onUpdate((e) => {
       translateX.value = savedTranslateX.value + e.translationX;
       translateY.value = savedTranslateY.value + e.translationY;
+    })
+    .onEnd(() => {
+      isZooming.value = false;
     });
 
   // Combined gestures
@@ -260,47 +227,28 @@ export default function DrawingApp() {
   // Save drawing
   const handleSave = async () => {
     try {
-      const snapshot = canvasRef.current?.makeImageSnapshot();
-      if (snapshot) {
-        const base64 = snapshot.encodeToBase64();
-        const timestamp = Date.now();
-        const fileName = `drawing_${timestamp}.png`;
-        const filePath = `${FileSystem.documentDirectory}${fileName}`;
-        
-        await FileSystem.writeAsStringAsync(filePath, base64, {
-          encoding: FileSystem.EncodingType.Base64,
-        });
-        
-        // Save to gallery list
-        const savedDrawings = await AsyncStorage.getItem('savedDrawings');
-        const drawings = savedDrawings ? JSON.parse(savedDrawings) : [];
-        drawings.push({ fileName, filePath, timestamp });
-        await AsyncStorage.setItem('savedDrawings', JSON.stringify(drawings));
-        
-        Alert.alert('Saved!', 'Your drawing has been saved successfully.');
-      }
+      const timestamp = Date.now();
+      const drawingData = {
+        id: timestamp,
+        paths: paths,
+        timestamp: timestamp,
+      };
+      
+      // Save to AsyncStorage
+      const savedDrawings = await AsyncStorage.getItem('savedDrawings');
+      const drawings = savedDrawings ? JSON.parse(savedDrawings) : [];
+      drawings.push(drawingData);
+      await AsyncStorage.setItem('savedDrawings', JSON.stringify(drawings));
+      
+      Alert.alert('Saved!', 'Your drawing has been saved successfully.');
     } catch (error) {
       Alert.alert('Error', 'Failed to save drawing.');
       console.error(error);
     }
   };
 
-  // Loading screen while Skia initializes
-  if (!skiaReady) {
-    return (
-      <GestureHandlerRootView style={styles.container}>
-        <StatusBar style="light" />
-        <View style={styles.loadingContainer}>
-          <ActivityIndicator size="large" color="#007AFF" />
-          <Text style={styles.loadingText}>Loading Drawing Canvas...</Text>
-        </View>
-      </GestureHandlerRootView>
-    );
-  }
-
-  // Create background rect path
-  const backgroundPath = Skia.Path.Make();
-  backgroundPath.addRect(Skia.XYWHRect(0, 0, canvasWidth, canvasHeight));
+  // Current path from points
+  const currentPathD = pointsToPath(currentPoints);
 
   return (
     <GestureHandlerRootView style={styles.container}>
@@ -323,38 +271,46 @@ export default function DrawingApp() {
       <View style={styles.canvasContainer}>
         <GestureDetector gesture={composedGesture}>
           <Animated.View style={[styles.canvasWrapper, canvasAnimatedStyle]}>
-            <Canvas ref={canvasRef} style={{ width: canvasWidth, height: canvasHeight }}>
+            <Svg
+              ref={svgRef}
+              width={canvasWidth}
+              height={canvasHeight}
+              style={styles.canvas}
+            >
               {/* White background */}
-              <Path
-                path={backgroundPath}
-                color="#FFFFFF"
+              <Rect
+                x="0"
+                y="0"
+                width={canvasWidth}
+                height={canvasHeight}
+                fill="#FFFFFF"
               />
               
               {/* Render all paths */}
               {paths.map((pathData, index) => (
                 <Path
                   key={index}
-                  path={pathData.path}
-                  color={pathData.color}
-                  style="stroke"
+                  d={pathData.d}
+                  stroke={pathData.color}
                   strokeWidth={pathData.strokeWidth}
-                  strokeCap="round"
-                  strokeJoin="round"
+                  fill="none"
+                  strokeLinecap="round"
+                  strokeLinejoin="round"
                 />
               ))}
               
               {/* Render current drawing path */}
-              {currentPath && (
+              {currentPathD && (
                 <Path
-                  path={currentPath}
-                  color={isEraser ? '#FFFFFF' : selectedColor}
-                  style="stroke"
+                  d={currentPathD}
+                  stroke={isEraser ? '#FFFFFF' : selectedColor}
                   strokeWidth={brushSize}
-                  strokeCap="round"
-                  strokeJoin="round"
+                  fill="none"
+                  strokeLinecap="round"
+                  strokeLinejoin="round"
                 />
               )}
-            </Canvas>
+            </Svg>
           </Animated.View>
         </GestureDetector>
         
@@ -515,16 +471,6 @@ const styles = StyleSheet.create({
     flex: 1,
     backgroundColor: '#1C1C1E',
   },
-  loadingContainer: {
-    flex: 1,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  loadingText: {
-    marginTop: 16,
-    fontSize: 16,
-    color: '#FFFFFF',
-  },
   topBar: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -557,6 +503,9 @@ const styles = StyleSheet.create({
   },
   canvasWrapper: {
     flex: 1,
+  },
+  canvas: {
+    backgroundColor: '#FFFFFF',
   },
   zoomIndicator: {
     position: 'absolute',
