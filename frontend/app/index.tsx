@@ -1,4 +1,4 @@
-import React, { useRef, useState, useCallback } from 'react';
+import React, { useRef, useState, useCallback, useEffect } from 'react';
 import {
   View,
   Text,
@@ -8,9 +8,10 @@ import {
   Platform,
   Modal,
   Alert,
+  ActivityIndicator,
 } from 'react-native';
 import { StatusBar } from 'expo-status-bar';
-import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
 import {
   Canvas,
@@ -18,8 +19,6 @@ import {
   Skia,
   SkPath,
   useCanvasRef,
-  Image as SkiaImage,
-  useImage,
 } from '@shopify/react-native-skia';
 import {
   Gesture,
@@ -64,6 +63,9 @@ export default function DrawingApp() {
   const insets = useSafeAreaInsets();
   const canvasRef = useCanvasRef();
   
+  // Skia readiness state
+  const [skiaReady, setSkiaReady] = useState(false);
+  
   // Drawing state
   const [paths, setPaths] = useState<PathData[]>([]);
   const [currentPath, setCurrentPath] = useState<SkPath | null>(null);
@@ -72,7 +74,6 @@ export default function DrawingApp() {
   const [isEraser, setIsEraser] = useState(false);
   const [showColorPicker, setShowColorPicker] = useState(false);
   const [showBrushPicker, setShowBrushPicker] = useState(false);
-  const [undoStack, setUndoStack] = useState<PathData[][]>([]);
   
   // Zoom and pan state
   const scale = useSharedValue(1);
@@ -81,38 +82,85 @@ export default function DrawingApp() {
   const translateY = useSharedValue(0);
   const savedTranslateX = useSharedValue(0);
   const savedTranslateY = useSharedValue(0);
-  const isDrawing = useSharedValue(false);
   
   // Canvas dimensions
   const canvasWidth = SCREEN_WIDTH;
   const canvasHeight = SCREEN_HEIGHT - 180;
 
+  // Check if Skia is ready (especially for web)
+  useEffect(() => {
+    const checkSkia = () => {
+      try {
+        if (Skia && Skia.Path && typeof Skia.Path.Make === 'function') {
+          // Try creating a test path to ensure it's working
+          const testPath = Skia.Path.Make();
+          if (testPath) {
+            setSkiaReady(true);
+            return true;
+          }
+        }
+      } catch (e) {
+        console.log('Skia not ready yet:', e);
+      }
+      return false;
+    };
+
+    if (checkSkia()) return;
+
+    // Poll for Skia readiness on web
+    const interval = setInterval(() => {
+      if (checkSkia()) {
+        clearInterval(interval);
+      }
+    }, 100);
+
+    // Timeout after 5 seconds
+    const timeout = setTimeout(() => {
+      clearInterval(interval);
+      if (!skiaReady) {
+        setSkiaReady(true); // Try anyway
+      }
+    }, 5000);
+
+    return () => {
+      clearInterval(interval);
+      clearTimeout(timeout);
+    };
+  }, []);
+
   // Handle drawing
   const handleDrawStart = useCallback((x: number, y: number) => {
-    const adjustedX = (x - translateX.value) / scale.value;
-    const adjustedY = (y - translateY.value) / scale.value;
+    if (!skiaReady) return;
     
-    const newPath = Skia.Path.Make();
-    newPath.moveTo(adjustedX, adjustedY);
-    setCurrentPath(newPath);
-  }, [scale, translateX, translateY]);
+    try {
+      const adjustedX = (x - translateX.value) / scale.value;
+      const adjustedY = (y - translateY.value) / scale.value;
+      
+      const newPath = Skia.Path.Make();
+      newPath.moveTo(adjustedX, adjustedY);
+      setCurrentPath(newPath);
+    } catch (e) {
+      console.log('Error starting draw:', e);
+    }
+  }, [scale, translateX, translateY, skiaReady]);
 
   const handleDrawMove = useCallback((x: number, y: number) => {
-    if (!currentPath) return;
+    if (!currentPath || !skiaReady) return;
     
-    const adjustedX = (x - translateX.value) / scale.value;
-    const adjustedY = (y - translateY.value) / scale.value;
-    
-    const newPath = currentPath.copy();
-    newPath.lineTo(adjustedX, adjustedY);
-    setCurrentPath(newPath);
-  }, [currentPath, scale, translateX, translateY]);
+    try {
+      const adjustedX = (x - translateX.value) / scale.value;
+      const adjustedY = (y - translateY.value) / scale.value;
+      
+      const newPath = currentPath.copy();
+      newPath.lineTo(adjustedX, adjustedY);
+      setCurrentPath(newPath);
+    } catch (e) {
+      console.log('Error drawing:', e);
+    }
+  }, [currentPath, scale, translateX, translateY, skiaReady]);
 
   const handleDrawEnd = useCallback(() => {
-    if (currentPath) {
-      // Save current state for undo
-      setUndoStack(prev => [...prev, paths]);
-      
+    if (currentPath && skiaReady) {
       setPaths(prev => [...prev, {
         path: currentPath,
         color: isEraser ? '#FFFFFF' : selectedColor,
@@ -121,21 +169,19 @@ export default function DrawingApp() {
       }]);
       setCurrentPath(null);
     }
-  }, [currentPath, selectedColor, brushSize, isEraser, paths]);
+  }, [currentPath, selectedColor, brushSize, isEraser, skiaReady]);
 
   // Drawing gesture (single finger)
   const drawGesture = Gesture.Pan()
     .minPointers(1)
     .maxPointers(1)
     .onStart((e) => {
-      isDrawing.value = true;
       runOnJS(handleDrawStart)(e.x, e.y);
     })
     .onUpdate((e) => {
       runOnJS(handleDrawMove)(e.x, e.y);
     })
     .onEnd(() => {
-      isDrawing.value = false;
       runOnJS(handleDrawEnd)();
     });
 
@@ -182,7 +228,6 @@ export default function DrawingApp() {
   // Undo function
   const handleUndo = () => {
     if (paths.length > 0) {
-      setUndoStack(prev => [...prev, paths]);
       setPaths(prev => prev.slice(0, -1));
     }
   };
@@ -198,7 +243,6 @@ export default function DrawingApp() {
           text: 'Clear', 
           style: 'destructive',
           onPress: () => {
-            setUndoStack(prev => [...prev, paths]);
             setPaths([]);
           }
         },
@@ -241,6 +285,23 @@ export default function DrawingApp() {
     }
   };
 
+  // Loading screen while Skia initializes
+  if (!skiaReady) {
+    return (
+      <GestureHandlerRootView style={styles.container}>
+        <StatusBar style="light" />
+        <View style={styles.loadingContainer}>
+          <ActivityIndicator size="large" color="#007AFF" />
+          <Text style={styles.loadingText}>Loading Drawing Canvas...</Text>
+        </View>
+      </GestureHandlerRootView>
+    );
+  }
+
+  // Create background rect path
+  const backgroundPath = Skia.Path.Make();
+  backgroundPath.addRect(Skia.XYWHRect(0, 0, canvasWidth, canvasHeight));
+
   return (
     <GestureHandlerRootView style={styles.container}>
       <StatusBar style="light" />
@@ -265,7 +326,7 @@ export default function DrawingApp() {
             <Canvas ref={canvasRef} style={{ width: canvasWidth, height: canvasHeight }}>
               {/* White background */}
               <Path
-                path={Skia.Path.Make().addRect(Skia.XYWHRect(0, 0, canvasWidth, canvasHeight))}
+                path={backgroundPath}
                 color="#FFFFFF"
               />
               
@@ -453,6 +514,16 @@ const styles = StyleSheet.create({
   container: {
     flex: 1,
     backgroundColor: '#1C1C1E',
+  },
+  loadingContainer: {
+    flex: 1,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  loadingText: {
+    marginTop: 16,
+    fontSize: 16,
+    color: '#FFFFFF',
   },
   topBar: {
     flexDirection: 'row',
