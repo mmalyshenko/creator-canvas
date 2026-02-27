@@ -150,7 +150,7 @@ export default function ParentScreen() {
   // Not logged in view
   if (!isAuthenticated) {
     return (
-      <>
+      <View style={styles.fullContainer}>
         <SafeAreaView style={styles.container}>
           <View style={styles.header}>
             <Text style={styles.headerTitle}>Parent Zone</Text>
@@ -181,7 +181,7 @@ export default function ParentScreen() {
           onSuccess={handleParentalGateSuccess}
           onClose={() => setShowParentalGate(false)}
         />
-      </>
+      </View>
     );
   }
 
