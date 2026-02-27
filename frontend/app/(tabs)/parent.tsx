@@ -147,6 +147,49 @@ export default function ParentScreen() {
     setSelectedImages(prev => prev.filter((_, i) => i !== index));
   };
 
+  // Parental Gate View (inline instead of modal)
+  if (showParentalGate) {
+    return (
+      <SafeAreaView style={styles.container}>
+        <View style={styles.header}>
+          <Text style={styles.headerTitle}>Parent Zone</Text>
+        </View>
+        <View style={styles.gateContainer}>
+          <TouchableOpacity 
+            style={styles.gateCloseButton} 
+            onPress={() => setShowParentalGate(false)}
+          >
+            <Ionicons name="close" size={28} color="#666" />
+          </TouchableOpacity>
+          
+          <Ionicons name="lock-closed" size={64} color="#4A90D9" />
+          <Text style={styles.gateTitle}>Parental Gate</Text>
+          <Text style={styles.gateInstruction}>Tap the number</Text>
+          <Text style={styles.gateTargetWord}>
+            {gateChallenge?.word || 'Eight'}
+          </Text>
+          
+          <View style={styles.gateOptions}>
+            {gateOptions.map((num, index) => (
+              <TouchableOpacity
+                key={index}
+                style={styles.gateOptionButton}
+                onPress={() => handleGateSelect(num)}
+                activeOpacity={0.7}
+              >
+                <Text style={styles.gateOptionText}>{num}</Text>
+              </TouchableOpacity>
+            ))}
+          </View>
+          
+          <Text style={styles.gateNote}>
+            This gate helps ensure a parent is present
+          </Text>
+        </View>
+      </SafeAreaView>
+    );
+  }
+
   // Not logged in view
   if (!isAuthenticated) {
     return (
