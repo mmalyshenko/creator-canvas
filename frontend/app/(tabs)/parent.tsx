@@ -27,6 +27,10 @@ export default function ParentScreen() {
   const [showAdminPanel, setShowAdminPanel] = useState(false);
   const [isLoading, setIsLoading] = useState(false);
   
+  // Parental Gate challenge state
+  const [gateChallenge, setGateChallenge] = useState<{ word: string; value: number } | null>(null);
+  const [gateOptions, setGateOptions] = useState<number[]>([]);
+  
   // Tutorial creation state
   const [newTutorialTitle, setNewTutorialTitle] = useState('');
   const [selectedImages, setSelectedImages] = useState<string[]>([]);
