@@ -53,7 +53,42 @@ export default function ParentScreen() {
     if (isAuthenticated) {
       setShowAdminPanel(true);
     } else {
+      generateGateChallenge();
       setShowParentalGate(true);
+    }
+  };
+
+  const generateGateChallenge = () => {
+    const NUMBER_WORDS = [
+      { word: 'One', value: 1 },
+      { word: 'Two', value: 2 },
+      { word: 'Three', value: 3 },
+      { word: 'Four', value: 4 },
+      { word: 'Five', value: 5 },
+      { word: 'Six', value: 6 },
+      { word: 'Seven', value: 7 },
+      { word: 'Eight', value: 8 },
+      { word: 'Nine', value: 9 },
+    ];
+    const randomIndex = Math.floor(Math.random() * NUMBER_WORDS.length);
+    const target = NUMBER_WORDS[randomIndex];
+    setGateChallenge(target);
+    
+    const shuffled = [1, 2, 3, 4, 5, 6, 7, 8, 9]
+      .sort(() => Math.random() - 0.5)
+      .filter(n => n !== target.value)
+      .slice(0, 3);
+    
+    const allOptions = [...shuffled, target.value].sort(() => Math.random() - 0.5);
+    setGateOptions(allOptions);
+  };
+
+  const handleGateSelect = (value: number) => {
+    if (value === gateChallenge?.value) {
+      setShowParentalGate(false);
+      handleLogin();
+    } else {
+      generateGateChallenge();
     }
   };
 
