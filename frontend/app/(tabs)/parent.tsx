@@ -49,6 +49,7 @@ export default function ParentScreen() {
   }, []);
 
   const handleParentAccess = () => {
+    console.log('Parent Access clicked, isAuthenticated:', isAuthenticated);
     if (isAuthenticated) {
       setShowAdminPanel(true);
     } else {
